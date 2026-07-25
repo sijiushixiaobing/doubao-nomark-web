@@ -60,13 +60,12 @@
       <input type="text" id="url" placeholder="粘贴豆包视频分享链接" />
     </div>
 
-    <details open>
-      <summary>后端设置（必填）— 粘贴 Cloudflare Worker 部署后的 URL</summary>
-      <p>Worker 部署后你会得到一个 <code>https://xxx.workers.dev</code> 的地址，粘到下面（仅需一次，自动记忆）。</p>
+    <details>
+      <summary>后端设置 — 已自动填入预览地址（如失效可更换）</summary>
+      <p>当前沙盒后端地址已预填，开箱即用。如果提示 Failed to fetch，强刷页面或重新复制粘贴下方地址即可。</p>
       <div class="field" style="margin-top:10px">
-        <input type="text" id="api" placeholder="例如 https://your-name.workers.dev" />
+        <input type="text" id="api" placeholder="" />
       </div>
-    </details>
 
     <details>
       <summary>想要真·无水印？点此粘贴豆包登录 Cookie（仅需一次）</summary>
@@ -115,8 +114,9 @@ const $ = id => document.getElementById(id);
 const status = $('status'), result = $('result');
 function setStatus(msg, cls){ status.textContent = msg; status.className = 'status show ' + (cls||''); }
 
-// 后端 API 地址（Cloudflare Worker）。第一次访问时填写一次，会自动记忆。
-const DEFAULT_API = '';  // 留空则使用下方"后端地址"输入框的值
+// 后端 API 地址（Cloudflare Worker 或沙盒预览隧道）。第一次访问时填写一次，会自动记忆。
+// 默认使用当前的沙盒预览后端（自动填入，不填则用下方输入框）
+const DEFAULT_API = 'https://webview.ap-shanghai.agentos-run.net/?x-cs-sandbox-id=m3jruka2jdeo5p3we5vtdrxwcohwpezqsqtlefxi&x-cs-sandbox-port=8000';
 
 function getApi(){
   return (localStorage.getItem('doubao_api') || DEFAULT_API).trim();
@@ -152,9 +152,18 @@ function getVid(url){
   try { return new URL(url).searchParams.get('video_id'); } catch(e){ return null; }
 }
 
-// 通过 Worker 解析
+// 通过 Worker 解析（兼容带 query 参数的 URL，如预览隧道）
+function getWorkerApi(api){
+  api = api.replace(/\/$/,'');
+  const u = new URL(api);
+  const base = u.origin + u.pathname;  // scheme://host/path
+  const query = u.search;              // ?xx=yy
+  return { base, query };
+}
+
 async function parseViaWorker(vid, cookie, api){
-  const u = new URL(api.replace(/\/$/,'') + '/parse');
+  const { base, query } = getWorkerApi(api);
+  const u = new URL(base + '/parse' + query);
   u.searchParams.set('url', 'https://www.doubao.com/video-sharing?video_id=' + vid);
   if(cookie) u.searchParams.set('cookie', cookie);
   const r = await fetch(u.toString()).then(r=>r.json());
