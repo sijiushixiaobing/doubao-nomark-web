@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>豆包视频无水印下载</title>
+<style>
+  :root{--bg:#0f1115;--card:#1a1d24;--line:#2a2f3a;--txt:#e8eaed;--sub:#9aa0aa;--acc:#4f7cff;--acc2:#6a5cff;--ok:#3ecf8e;--err:#ff6b6b;--warn:#ffb454}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(160deg,#0f1115,#161a22);color:var(--txt);min-height:100vh;padding:16px;padding-bottom:40px}
+  .wrap{max-width:640px;margin:0 auto}
+  .head{text-align:center;margin:14px 0 20px}
+  .head h1{font-size:22px;font-weight:700}
+  .head h1 .em{background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .head p{color:var(--sub);font-size:13px;margin-top:6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+  input[type=text]{width:100%;background:#0f1218;border:1px solid var(--line);color:var(--txt);padding:13px 14px;border-radius:10px;font-size:15px;outline:none;transition:.2s}
+  input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(79,124,255,.18)}
+  .field{margin-bottom:12px}
+  .field label{font-size:12.5px;color:var(--sub);display:block;margin-bottom:6px}
+  button.primary{width:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#fff;border:none;padding:14px;border-radius:11px;font-size:15px;font-weight:700;cursor:pointer;transition:.2s}
+  button.primary:hover{filter:brightness(1.08)}
+  button.primary:disabled{opacity:.55;cursor:not-allowed}
+  .tip{color:var(--sub);font-size:12px;margin-top:12px;line-height:1.7}
+  .tip code{background:#0f1218;padding:2px 6px;border-radius:5px;color:#cdd3df}
+  .status{margin-top:14px;font-size:13.5px;display:none}
+  .status.show{display:block}.status.err{color:var(--err)}.status.load{color:var(--sub)}.status.ok{color:var(--ok)}
+  .result{margin-top:16px;display:none}
+  .result.show{display:block;animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:600;margin-bottom:10px}
+  .badge.nomark{background:rgba(62,207,142,.15);color:var(--ok);border:1px solid rgba(62,207,142,.4)}
+  .badge.mark{background:rgba(255,180,84,.15);color:var(--warn);border:1px solid rgba(255,180,84,.4)}
+  .vbox{background:#0f1218;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .vbox video{width:100%;display:block;background:#000;max-height:60vh}
+  .meta{display:flex;gap:12px;flex-wrap:wrap;padding:11px 13px;color:var(--sub);font-size:12.5px;border-top:1px solid var(--line)}
+  .meta b{color:var(--txt);font-weight:600}
+  .linkbox{margin-top:12px}
+  .linkbox label{font-size:12.5px;color:var(--sub);display:block;margin-bottom:6px}
+  .linkrow{display:flex;gap:8px;flex-wrap:wrap}
+  .linkbox input{flex:1;min-width:180px;background:#0f1218;border:1px solid var(--line);color:#cdd3df;padding:11px 12px;border-radius:9px;font-size:12px}
+  .dl{background:linear-gradient(90deg,var(--ok),#2bb37a);color:#fff;border:none;padding:11px 18px;border-radius:9px;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+  .copy{border:1px solid var(--line);background:#0f1218;color:var(--txt);padding:11px 16px;border-radius:9px;font-size:13px;cursor:pointer}
+  .foot{text-align:center;color:var(--sub);font-size:11px;margin-top:18px;line-height:1.7}
+  details{margin-top:14px;background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  details summary{font-size:13px;color:var(--acc);cursor:pointer;outline:none}
+  details p{font-size:12px;color:var(--sub);line-height:1.7;margin-top:8px}
+  details code{background:#000;padding:2px 6px;border-radius:4px;color:#cdd3df;word-break:break-all;display:inline-block;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>豆包视频 <span class="em">无水印下载</span></h1>
+    <p>手机/电脑浏览器通用 · 粘贴链接即下载</p>
+  </div>
+
+  <div class="card">
+    <div class="field">
+      <input type="text" id="url" placeholder="粘贴豆包视频分享链接" />
+    </div>
+
+    <details>
+      <summary>想要真·无水印？点此粘贴豆包登录 Cookie（仅需一次）</summary>
+      <p>豆包视频水印是服务器端烧录的，不登录只能拿带水印版本。填入你自己的登录 Cookie 后，本工具用你的账号调官方下载接口，获取真无水印文件。<br>
+      获取：电脑浏览器登录 doubao.com → F12 → Application → Cookies → 复制整个 Cookie 字符串。<br>
+      Cookie 仅保存在你本机浏览器（localStorage），不会上传到任何服务器。</p>
+      <div class="field" style="margin-top:10px">
+        <input type="text" id="cookie" placeholder="粘贴 Cookie（留空则下载带水印版本）" />
+      </div>
+    </details>
+
+    <button class="primary" id="btn">解 析 下 载</button>
+
+    <div class="tip">
+      支持链接：<code>doubao.com/video-sharing?...&video_id=xxx</code> 或 <code>doubao.com/thread/xxx</code><br>
+      真无水印仅支持<b>你自己账号生成</b>的视频。
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="result" id="result">
+      <span class="badge" id="badge"></span>
+      <div class="vbox">
+        <video id="preview" controls playsinline></video>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="linkbox">
+        <label>视频直链</label>
+        <div class="linkrow">
+          <input type="text" id="link" readonly />
+          <button class="dl" id="dl">下载</button>
+          <button class="copy" id="copy">复制</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    仅供解析你本人拥有版权的豆包生成内容，请遵守平台条款与法律法规。<br>
+    不填 Cookie 下载带水印；填 Cookie 获取官方无水印版本。
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const status = $('status'), result = $('result');
+function setStatus(msg, cls){ status.textContent = msg; status.className = 'status show ' + (cls||''); }
+
+const AID = "497858";
+const BASE = "https://www.doubao.com";
+const P = `aid=${AID}&device_platform=web&samantha_web=1&use-olympus-account=1&version_code=20800&pkg_type=release_version`;
+
+// ---- cookie 本地记忆 ----
+(function(){
+  const ck = $('cookie');
+  const saved = localStorage.getItem('doubao_cookie') || '';
+  if(saved){ ck.value = saved; ck.placeholder = '已保存 Cookie（留空则清除）'; }
+  ck.addEventListener('change', () => {
+    if(ck.value.trim()) localStorage.setItem('doubao_cookie', ck.value.trim());
+    else { localStorage.removeItem('doubao_cookie'); ck.placeholder = '粘贴 Cookie（留空则下载带水印版本）'; }
+  });
+})();
+
+function getVid(url){
+  try { return new URL(url).searchParams.get('video_id'); } catch(e){ return null; }
+}
+
+// 递归找匹配 vid 的节点 id
+function findNodeId(nodes, vid){
+  for(const n of (nodes||[])){
+    if(String(n.key)===vid || String(n.id)===vid) return n.id;
+    if(n.video && n.video.vid && String(n.video.vid)===vid) return n.id;
+    const c = findNodeId(n.children, vid);
+    if(c) return c;
+  }
+  return null;
+}
+
+async function getCookie(){
+  return ($('cookie').value.trim()) || (localStorage.getItem('doubao_cookie')||'');
+}
+
+// 带水印（播放地址，无需登录）
+async function parseWatermark(vid){
+  const r = await fetch(`${BASE}/samantha/media/get_play_info?${P}`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({key:vid})
+  }).then(r=>r.json());
+  if(r.code!==0 && r.code!=null) throw new Error(r.message||'解析失败');
+  const mi = r.data.original_media_info || r.data.media_info?.[0] || {};
+  const url = mi.main_url;
+  if(!url) throw new Error('未获取到视频地址');
+  return { url, meta: mi.meta||{}, watermark: url.includes('video_gen_watermark_dyn') };
+}
+
+// 真无水印（需登录 cookie）
+async function parseNoMark(vid, cookie){
+  const H = {'Content-Type':'application/json','Referer':BASE+'/','Cookie':cookie};
+  const home = await fetch(`${BASE}/samantha/aispace/homepage?${P}`, {method:'POST',headers:H,body:'{}'}).then(r=>r.json());
+  if(home.code!==0 && home.code!=null) throw new Error('需登录态：'+(home.message||'cookie 无效'));
+  let root=null;
+  for(const c of (home.data?.children||[])) if(c.name==='我的创作') root=c.id;
+  if(!root) throw new Error('未找到我的创作节点');
+  let nodeId=null;
+  for(const size of [50,100,200]){
+    const node = await fetch(`${BASE}/samantha/aispace/node_info?${P}`, {method:'POST',headers:H,
+      body:JSON.stringify({node_id:root,need_full_path:true,size,sort_param:{need_sort_config:true,sort_order:1,sort_type:0}})}).then(r=>r.json());
+    nodeId = findNodeId(node.data?.children, vid);
+    if(nodeId) break;
+  }
+  if(!nodeId) throw new Error('未在『我的创作』中找到该视频（仅支持你自己账号生成的视频）');
+  const info = await fetch(`${BASE}/samantha/aispace/get_download_info?${P}`, {method:'POST',headers:H,
+    body:JSON.stringify({requests:[{node_id:nodeId}]})}).then(r=>r.json());
+  if(info.code!==0 && info.code!=null) throw new Error('获取下载信息失败：'+info.message);
+  const di = info.data?.download_infos||[];
+  if(!di.length) throw new Error('未返回下载地址');
+  const url = di[0].main_url;
+  if(!url) throw new Error('下载地址为空');
+  return { url, meta:di[0], watermark: url.includes('video_gen_watermark_dyn') };
+}
+
+$('btn').onclick = async () => {
+  const url = $('url').value.trim();
+  if(!url){ setStatus('请先粘贴豆包视频分享链接','err'); return; }
+  const vid = getVid(url);
+  if(!vid){ setStatus('链接中未找到 video_id','err'); return; }
+  $('btn').disabled = true; result.className='result';
+  setStatus('正在解析，请稍候…','load');
+  try{
+    const cookie = await getCookie();
+    let res, nomark=false;
+    if(cookie){
+      try{ res = await parseNoMark(vid, cookie); nomark = !res.watermark; setStatus(nomark?'解析成功 ✓ 已获取无水印版本':'解析成功（仍带水印，cookie可能无效）', nomark?'ok':'load'); }
+      catch(e){ setStatus('真无水印失败：'+e.message+'（可留空 cookie 用带水印方式）','err'); $('btn').disabled=false; return; }
+    } else {
+      res = await parseWatermark(vid);
+      setStatus('解析成功（当前为带水印版本，填 Cookie 可去水印）','load');
+    }
+    const m = res.meta||{};
+    $('badge').textContent = nomark ? '✓ 真无水印' : '⚠ 带水印（未填 cookie）';
+    $('badge').className = 'badge ' + (nomark?'nomark':'mark');
+    $('preview').src = res.url;
+    $('link').value = res.url;
+    $('meta').innerHTML =
+      (m.definition?`<span>清晰度：<b>${m.definition}</b></span>`:'') +
+      (m.width?`<span>分辨率：<b>${m.width}×${m.height}</b></span>`:'') +
+      (m.duration?`<span>时长：<b>${m.duration}s</b></span>`:'');
+    result.className='result show';
+  }catch(e){ setStatus('出错：'+e.message,'err'); }
+  finally{ $('btn').disabled=false; }
+};
+
+$('dl').onclick = () => {
+  const u = $('link').value; if(!u) return;
+  const a=document.createElement('a'); a.href=u; a.download='doubao_video.mp4'; a.referrerPolicy='no-referrer';
+  document.body.appendChild(a); a.click(); a.remove();
+};
+$('copy').onclick = async () => {
+  const u=$('link').value; if(!u) return;
+  try{ await navigator.clipboard.writeText(u); $('copy').textContent='已复制'; setTimeout(()=>$('copy').textContent='复制',1500); }
+  catch{ $('link').select(); document.execCommand('copy'); }
+};
+$('url').addEventListener('keydown', e=>{ if(e.key==='Enter') $('btn').click(); });
+</script>
+</body>
+</html>
