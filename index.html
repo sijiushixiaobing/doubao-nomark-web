@@ -60,6 +60,14 @@
       <input type="text" id="url" placeholder="粘贴豆包视频分享链接" />
     </div>
 
+    <details open>
+      <summary>后端设置（必填）— 粘贴 Cloudflare Worker 部署后的 URL</summary>
+      <p>Worker 部署后你会得到一个 <code>https://xxx.workers.dev</code> 的地址，粘到下面（仅需一次，自动记忆）。</p>
+      <div class="field" style="margin-top:10px">
+        <input type="text" id="api" placeholder="例如 https://your-name.workers.dev" />
+      </div>
+    </details>
+
     <details>
       <summary>想要真·无水印？点此粘贴豆包登录 Cookie（仅需一次）</summary>
       <p>豆包视频水印是服务器端烧录的，不登录只能拿带水印版本。填入你自己的登录 Cookie 后，本工具用你的账号调官方下载接口，获取真无水印文件。<br>
@@ -107,17 +115,35 @@ const $ = id => document.getElementById(id);
 const status = $('status'), result = $('result');
 function setStatus(msg, cls){ status.textContent = msg; status.className = 'status show ' + (cls||''); }
 
-const AID = "497858";
-const BASE = "https://www.doubao.com";
-const P = `aid=${AID}&device_platform=web&samantha_web=1&use-olympus-account=1&version_code=20800&pkg_type=release_version`;
+// 后端 API 地址（Cloudflare Worker）。第一次访问时填写一次，会自动记忆。
+const DEFAULT_API = '';  // 留空则使用下方"后端地址"输入框的值
 
-// ---- cookie 本地记忆 ----
+function getApi(){
+  return (localStorage.getItem('doubao_api') || DEFAULT_API).trim();
+}
+
+function getCookie(){
+  return ($('cookie').value.trim()) || (localStorage.getItem('doubao_cookie')||'');
+}
+
+// ---- API / Cookie 本地记忆 ----
 (function(){
+  const api = $('api');
+  const saved = localStorage.getItem('doubao_api') || '';
+  if(saved) api.value = saved;
+
   const ck = $('cookie');
-  const saved = localStorage.getItem('doubao_cookie') || '';
-  if(saved){ ck.value = saved; ck.placeholder = '已保存 Cookie（留空则清除）'; }
+  const savedCk = localStorage.getItem('doubao_cookie') || '';
+  if(savedCk){ ck.value = savedCk; ck.placeholder = '已保存 Cookie（留空则清除）'; }
+
+  api.addEventListener('change', () => {
+    const v = api.value.trim();
+    if(v) localStorage.setItem('doubao_api', v);
+    else localStorage.removeItem('doubao_api');
+  });
   ck.addEventListener('change', () => {
-    if(ck.value.trim()) localStorage.setItem('doubao_cookie', ck.value.trim());
+    const v = ck.value.trim();
+    if(v) localStorage.setItem('doubao_cookie', v);
     else { localStorage.removeItem('doubao_cookie'); ck.placeholder = '粘贴 Cookie（留空则下载带水印版本）'; }
   });
 })();
@@ -126,57 +152,16 @@ function getVid(url){
   try { return new URL(url).searchParams.get('video_id'); } catch(e){ return null; }
 }
 
-// 递归找匹配 vid 的节点 id
-function findNodeId(nodes, vid){
-  for(const n of (nodes||[])){
-    if(String(n.key)===vid || String(n.id)===vid) return n.id;
-    if(n.video && n.video.vid && String(n.video.vid)===vid) return n.id;
-    const c = findNodeId(n.children, vid);
-    if(c) return c;
-  }
-  return null;
-}
-
-async function getCookie(){
-  return ($('cookie').value.trim()) || (localStorage.getItem('doubao_cookie')||'');
-}
-
-// 带水印（播放地址，无需登录）
-async function parseWatermark(vid){
-  const r = await fetch(`${BASE}/samantha/media/get_play_info?${P}`, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({key:vid})
-  }).then(r=>r.json());
-  if(r.code!==0 && r.code!=null) throw new Error(r.message||'解析失败');
-  const mi = r.data.original_media_info || r.data.media_info?.[0] || {};
-  const url = mi.main_url;
-  if(!url) throw new Error('未获取到视频地址');
-  return { url, meta: mi.meta||{}, watermark: url.includes('video_gen_watermark_dyn') };
-}
-
-// 真无水印（需登录 cookie）
-async function parseNoMark(vid, cookie){
-  const H = {'Content-Type':'application/json','Referer':BASE+'/','Cookie':cookie};
-  const home = await fetch(`${BASE}/samantha/aispace/homepage?${P}`, {method:'POST',headers:H,body:'{}'}).then(r=>r.json());
-  if(home.code!==0 && home.code!=null) throw new Error('需登录态：'+(home.message||'cookie 无效'));
-  let root=null;
-  for(const c of (home.data?.children||[])) if(c.name==='我的创作') root=c.id;
-  if(!root) throw new Error('未找到我的创作节点');
-  let nodeId=null;
-  for(const size of [50,100,200]){
-    const node = await fetch(`${BASE}/samantha/aispace/node_info?${P}`, {method:'POST',headers:H,
-      body:JSON.stringify({node_id:root,need_full_path:true,size,sort_param:{need_sort_config:true,sort_order:1,sort_type:0}})}).then(r=>r.json());
-    nodeId = findNodeId(node.data?.children, vid);
-    if(nodeId) break;
-  }
-  if(!nodeId) throw new Error('未在『我的创作』中找到该视频（仅支持你自己账号生成的视频）');
-  const info = await fetch(`${BASE}/samantha/aispace/get_download_info?${P}`, {method:'POST',headers:H,
-    body:JSON.stringify({requests:[{node_id:nodeId}]})}).then(r=>r.json());
-  if(info.code!==0 && info.code!=null) throw new Error('获取下载信息失败：'+info.message);
-  const di = info.data?.download_infos||[];
-  if(!di.length) throw new Error('未返回下载地址');
-  const url = di[0].main_url;
-  if(!url) throw new Error('下载地址为空');
-  return { url, meta:di[0], watermark: url.includes('video_gen_watermark_dyn') };
+// 通过 Worker 解析
+async function parseViaWorker(vid, cookie, api){
+  const u = new URL(api.replace(/\/$/,'') + '/parse');
+  u.searchParams.set('url', 'https://www.doubao.com/video-sharing?video_id=' + vid);
+  if(cookie) u.searchParams.set('cookie', cookie);
+  const r = await fetch(u.toString()).then(r=>r.json());
+  if(!r.success) throw new Error(r.error || '解析失败');
+  const v = r.videos[0];
+  if(!v || !v.url) throw new Error('未获取到视频地址');
+  return { url:v.url, meta:v, watermark:v.watermark, mode:r.mode };
 }
 
 $('btn').onclick = async () => {
@@ -184,20 +169,17 @@ $('btn').onclick = async () => {
   if(!url){ setStatus('请先粘贴豆包视频分享链接','err'); return; }
   const vid = getVid(url);
   if(!vid){ setStatus('链接中未找到 video_id','err'); return; }
+  const api = getApi();
+  if(!api){ setStatus('请先填写后端 API 地址（见下方"后端设置"）','err'); return; }
   $('btn').disabled = true; result.className='result';
   setStatus('正在解析，请稍候…','load');
   try{
     const cookie = await getCookie();
-    let res, nomark=false;
-    if(cookie){
-      try{ res = await parseNoMark(vid, cookie); nomark = !res.watermark; setStatus(nomark?'解析成功 ✓ 已获取无水印版本':'解析成功（仍带水印，cookie可能无效）', nomark?'ok':'load'); }
-      catch(e){ setStatus('真无水印失败：'+e.message+'（可留空 cookie 用带水印方式）','err'); $('btn').disabled=false; return; }
-    } else {
-      res = await parseWatermark(vid);
-      setStatus('解析成功（当前为带水印版本，填 Cookie 可去水印）','load');
-    }
+    const res = await parseViaWorker(vid, cookie, api);
+    const nomark = res.mode==='nomark' && !res.watermark;
+    setStatus(nomark?'解析成功 ✓ 已获取无水印版本':'解析成功（当前为带水印版本）', nomark?'ok':'load');
     const m = res.meta||{};
-    $('badge').textContent = nomark ? '✓ 真无水印' : '⚠ 带水印（未填 cookie）';
+    $('badge').textContent = nomark ? '✓ 真无水印' : (res.mode==='nomark' ? '⚠ 仍带水印（cookie可能无效）' : '⚠ 带水印（未填 cookie）');
     $('badge').className = 'badge ' + (nomark?'nomark':'mark');
     $('preview').src = res.url;
     $('link').value = res.url;
