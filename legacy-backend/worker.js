@@ -84,8 +84,25 @@ async function parseWatermark(vid) {
 }
 
 function extractVid(url) {
-  try { return new URL(url).searchParams.get("video_id"); }
-  catch { return null; }
+  try {
+    const u = new URL(url);
+    const v = u.searchParams.get("video_id");
+    if (v) return v;
+  } catch {}
+  return null;
+}
+
+// 从 /thread/ 页面 HTML 中提取 vid（兜底：豆包页面里嵌的有 vid 字段）
+async function extractVidFromThread(url) {
+  try {
+    const r = await fetch(url, {
+      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36" },
+    });
+    const html = await r.text();
+    const m = html.match(/vid["'=:\\]+\s*([0-9a-z]{20,})/i)
+            || html.match(/v0[0-9a-z]{20,}/i);
+    return m ? (m[1] || m[0]) : null;
+  } catch { return null; }
 }
 
 export default {
@@ -101,7 +118,10 @@ export default {
 
     const url = u.searchParams.get("url");
     const cookie = request.headers.get("X-Cookie") || u.searchParams.get("cookie") || "";
-    const vid = extractVid(url || "");
+    let vid = extractVid(url || "");
+    if (!vid && url && url.includes("/thread/")) {
+      vid = await extractVidFromThread(url);
+    }
     if (!vid) return jsonResp({ success: false, error: "链接中未找到 video_id" });
 
     try {
