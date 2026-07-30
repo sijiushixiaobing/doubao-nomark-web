@@ -61,8 +61,9 @@
     </div>
 
     <details>
-      <summary>后端设置 — 已自动填入预览地址（如失效可更换）</summary>
-      <p>当前沙盒后端地址已预填，开箱即用。如果提示 Failed to fetch，强刷页面或重新复制粘贴下方地址即可。</p>
+      <summary>后端设置（建议换成你自己的 Worker 地址）</summary>
+      <p>默认预填的是沙盒<strong>临时</strong>后端，会话结束后会失效。推荐按下方说明部署自己的 Cloudflare Worker 后，把地址填到这里（自动记忆）：<br>
+      <code>https://你的子域.workers.dev</code></p>
       <div class="field" style="margin-top:10px">
         <input type="text" id="api" placeholder="" />
       </div>
@@ -148,11 +149,7 @@ function getCookie(){
   });
 })();
 
-function getVid(url){
-  try { return new URL(url).searchParams.get('video_id'); } catch(e){ return null; }
-}
-
-// 通过 Worker 解析（兼容带 query 参数的 URL，如预览隧道）
+// 通过后端解析（兼容带 query 参数的 URL，如预览隧道）
 function getWorkerApi(api){
   api = api.replace(/\/$/,'');
   const u = new URL(api);
@@ -161,30 +158,38 @@ function getWorkerApi(api){
   return { base, query };
 }
 
-async function parseViaWorker(vid, cookie, api){
+async function parseViaApi(rawUrl, cookie, api){
   const { base, query } = getWorkerApi(api);
-  const u = new URL(base + '/parse' + query);
-  u.searchParams.set('url', 'https://www.doubao.com/video-sharing?video_id=' + vid);
-  if(cookie) u.searchParams.set('cookie', cookie);
-  const r = await fetch(u.toString()).then(r=>r.json());
-  if(!r.success) throw new Error(r.error || '解析失败');
-  const v = r.videos[0];
-  if(!v || !v.url) throw new Error('未获取到视频地址');
-  return { url:v.url, meta:v, watermark:v.watermark, mode:r.mode };
+  const paths = ['/api/parse', '/parse'];   // 兼容 Python 后端与 Cloudflare Worker
+  let lastErr = null;
+  for(const p of paths){
+    try{
+      const u = new URL(base + p + query);
+      u.searchParams.set('url', rawUrl);
+      if(cookie) u.searchParams.set('cookie', cookie);
+      const r = await fetch(u.toString()).then(r=>r.json());
+      if(r && typeof r.success === 'boolean'){
+        if(!r.success) throw new Error(r.error || '解析失败');
+        const v = r.videos[0];
+        if(!v || !v.url) throw new Error('未获取到视频地址');
+        return { url:v.url, meta:v, watermark:v.watermark, mode:r.mode };
+      }
+    }catch(e){ lastErr = e; }
+  }
+  throw new Error(lastErr ? lastErr.message : '解析失败（后端无可用路径）');
 }
 
 $('btn').onclick = async () => {
   const url = $('url').value.trim();
   if(!url){ setStatus('请先粘贴豆包视频分享链接','err'); return; }
-  const vid = getVid(url);
-  if(!vid){ setStatus('链接中未找到 video_id','err'); return; }
+  if(!/doubao\.com/.test(url)){ setStatus('链接需为 doubao.com 的分享链接','err'); return; }
   const api = getApi();
   if(!api){ setStatus('请先填写后端 API 地址（见下方"后端设置"）','err'); return; }
   $('btn').disabled = true; result.className='result';
   setStatus('正在解析，请稍候…','load');
   try{
     const cookie = await getCookie();
-    const res = await parseViaWorker(vid, cookie, api);
+    const res = await parseViaApi(url, cookie, api);
     const nomark = res.mode==='nomark' && !res.watermark;
     setStatus(nomark?'解析成功 ✓ 已获取无水印版本':'解析成功（当前为带水印版本）', nomark?'ok':'load');
     const m = res.meta||{};
